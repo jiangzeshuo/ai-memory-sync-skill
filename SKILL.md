@@ -6,11 +6,17 @@ description: >-
   当新用户或新电脑要求“搭建 AI 记忆/Skills/MCP/对话跨机同步”“接管已有 ai_memory 仓库”“升级 EverOS 向量检索”或“查阅另一台电脑历史快照”时触发。
 ---
 
-# AI Memory Sync v2.0（可开箱复现的多机同步架构）
+# AI Memory Sync（多机同步架构）
 
 > **适用平台**：Windows 10 / 11（PowerShell 5.1+、Python 3.12+、Git、`uv` / `uvx`）。macOS/Linux 仅可参考分层思想与 `query_snapshots.py`，不可直接执行 `.ps1` / `robocopy` 脚本。
 
-本 Skill 内置完整脚本（`scripts/`）与配置模板（`templates/`），Agent 接到任务后**按 Phase 0 -> Phase 5 顺序自动执行落地与验收**，禁止停留在口头概述。
+本 Skill 提供独立安全暂存模式与既有 Windows 集成脚本。默认先使用安全暂存模式；实际部署须经用户明确授权后逐项检查，未经实机验收不能宣称完整部署成功。
+
+## 安全暂存模式（推荐默认入口）
+
+先阅读 [safe-staging/README.md](safe-staging/README.md) 与 [safe-staging/docs/workflow.md](safe-staging/docs/workflow.md)，运行 `python -X utf8 safe-staging/scripts/demo.py` 和 `python -X utf8 -m unittest discover -s safe-staging/tests -v`。此模式只操作明确授权的暂存路径，默认预览，不采集原生数据库、不覆盖真实配置、不推送任何远端。13 项合成测试通过与真实设备集成验收是不同结论。
+
+后续真实 Windows 集成沿用原脚本，必须确认用户明确选择该模式、指定路径与权限。仅在独立私有数据仓运行；绝对不要对本公开源码仓库或未知远端执行 `scripts/sync_github.ps1`，不要用公开仓库保存任何真实记忆、历史、配置或凭据。注册后台任务、启用自启、写入客户端及上传私有数据需逐项确认。每台设备保持独立本地运行根与索引。
 
 ---
 
@@ -32,7 +38,7 @@ description: >-
 ## 二、AI 自动落地执行流水线（Phase 0 -> Phase 5）
 
 ### Phase 0：只读环境探测与收集变量
-执行前先只读检查：`git --version`、`python --version`、`uvx --version`、`ssh -T -o BatchMode=yes git@github.com`、`~/.gemini`、`$env:USERPROFILE\.codex`。然后一次性向用户确认 4 项（缺省按推荐值）：
+执行前先只读检查：`git --version`、`python --version`、`uvx --version`。只有用户同意接入相应客户端和私有 Git 远端后，才检查已选客户端配置路径与 SSH 连接。然后一次性向用户确认 4 项（缺省按推荐值）：
 1. **接入类型**：`Day-0 首机初始化` 还是 `新电脑接入已有仓库`？
 2. **本地数据仓路径 `<HUB_DIR>`**：推荐 `D:\ai_memory`（或用户工作区目录）。
 3. **是否启用 NAS 同步（如飞牛/Syncthing）与 GitHub 私有库**：私有库 SSH 地址（如有）。
@@ -55,10 +61,9 @@ description: >-
    [Environment]::SetEnvironmentVariable("EVEROS_ROOT", "<HUB_DIR>\everos_data", "User")
    $env:EVEROS_ROOT = "<HUB_DIR>\everos_data"
    ```
-2. 初始化配置（仅 Day-0；新机直接复制 `everos.toml.example`）：
+2. 初始化配置（每机独立；使用官方 CLI，已存在配置不覆盖）：
    ```powershell
    everos init --root "<HUB_DIR>\everos_data"
-   Copy-Item "<HUB_DIR>\everos_data\everos.toml.example" "<HUB_DIR>\everos_data\everos.toml"
    ```
 3. 提示用户自行打开 `<HUB_DIR>\everos_data\everos.toml` 填入 `[llm]` API Key（**严禁在聊天中回显或收集用户明文 Key，严禁让 `everos.toml` 进 Git**）。
 4. **若需开启向量检索与重排**：引导用户参考本 Skill `templates/everos_vector_snippet.toml` 填写 `[embedding]` 与 `[rerank]`（注意 SiliconFlow 重排必须设 `provider = "vllm"`，维度 `dim = 1024`），在停服状态下运行补算：
@@ -93,3 +98,4 @@ description: >-
 3. **同步与快照验证**：运行 `scripts\sync_antigravity.ps1 -Mode sync -Scope all` 正常退出；运行 `python scripts\query_snapshots.py --days 3` 可只读列出主机快照。
 4. **Web 控制台验证**：`Invoke-RestMethod http://127.0.0.1:8765/api/status` 返回 HTTP 200 JSON。
 5. **防泄露门禁**：执行 `git -C "<HUB_DIR>" status`，断言 `everos.toml`、`gemini_sync/`、`large_files/`、`.index/` 均未进入追踪列表。
+

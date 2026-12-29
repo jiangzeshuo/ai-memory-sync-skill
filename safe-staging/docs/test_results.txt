@@ -1,0 +1,30 @@
+Python 3.12.16
+test_case_collision (test_runtime.Runtime.test_case_collision) ... ok
+test_config_additive_conflict (test_runtime.Runtime.test_config_additive_conflict) ... ok
+test_config_secret_and_abspath (test_runtime.Runtime.test_config_secret_and_abspath) ... ok
+test_conflict_no_overwrite (test_runtime.Runtime.test_conflict_no_overwrite) ... ok
+test_dashboard_loopback_and_no_mutation (test_runtime.Runtime.test_dashboard_loopback_and_no_mutation) ... ok
+test_dry_run (test_runtime.Runtime.test_dry_run) ... ok
+test_run_job_explicit_preview_and_apply (test_runtime.Runtime.test_run_job_explicit_preview_and_apply) ... ok
+test_sensitive_and_traversal_refused (test_runtime.Runtime.test_sensitive_and_traversal_refused) ... ok
+test_snapshot_excludes_extra_tables_and_rejects_secrets (test_runtime.Runtime.test_snapshot_excludes_extra_tables_and_rejects_secrets) ... ok
+test_snapshot_hosts_and_read_only (test_runtime.Runtime.test_snapshot_hosts_and_read_only) ... ok
+test_symlink_refused (test_runtime.Runtime.test_symlink_refused) ... ok
+test_two_hosts_additive_and_idempotent (test_runtime.Runtime.test_two_hosts_additive_and_idempotent) ... ok
+test_wal_snapshot_and_repeated_content (test_runtime.Runtime.test_wal_snapshot_and_repeated_content) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 3.946s
+
+OK
+{
+  "demo": "PASS",
+  "hosts": 2,
+  "canonical_copies": 1,
+  "conflicts": 1,
+  "isolated_snapshots": [
+    "alpha",
+    "beta"
+  ],
+  "no_real_data": true
+}

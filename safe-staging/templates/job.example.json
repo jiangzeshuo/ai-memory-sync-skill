@@ -1,0 +1,7 @@
+{
+  "hub": "REPLACE_WITH_PRIVATE_HUB",
+  "local": "REPLACE_WITH_PRIVATE_STAGING",
+  "host": "example-host-a",
+  "files": ["reviewed/example.md"],
+  "snapshot_source": null
+}

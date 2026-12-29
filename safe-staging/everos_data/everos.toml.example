@@ -1,0 +1,13 @@
+# Example only. Use everos init --root <private-local-root> to generate the full
+# version-specific everos.toml and ome.toml. Fill provider settings locally.
+[api]
+host = "127.0.0.1"
+port = 8000
+
+[llm]
+model = "gpt-4.1-mini"
+api_key = ""
+# base_url = "" # choose your own provider; never publish the filled file
+
+[memorize.input_log]
+enabled = false

@@ -1,0 +1,46 @@
+# EverOS runtime, secrets, and rebuildable derived indexes
+everos_data/.index/
+everos_data/.tmp/
+everos_data/.lock
+everos_data/*.lock
+everos_data/everos.toml
+
+# SQLite / LanceDB local artifacts
+*.db
+*.db-wal
+*.db-shm
+
+# Per-host snapshots & local client configs (sync via NAS only, never GitHub)
+gemini_sync/
+.sync_temp_dir/
+
+# Large files synced via NAS instead of GitHub
+large_files/*
+!large_files/.gitkeep
+
+# Python / OS / Editor cache
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+
+# This public source repository must not contain any real hub or user runtime
+everos_data/*
+!everos_data/everos.toml.example
+hub/
+stage/
+markdown/
+snapshots/
+conflicts/
+*.sqlite*
+*.toml.local
+*.env
+.env*
+*.pem
+*.key
+*.log
+*.jsonl
+job.json
+.local/
+.private/
