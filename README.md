@@ -1,8 +1,53 @@
 # AI Memory Sync
 
-一套专为 **Windows 10/11** 打造的多设备、多 AI Agent（Antigravity / Codex / Claude Code / Cursor 等）本地优先无损同步 Skill 与开箱脚本套件。
+**基于 EverOS + MCP + Markdown + SQLite + NAS + Git/GitHub 的跨设备、跨客户端、跨 Agent AI 记忆与能力同步 Skill。**
 
-目标是不同步客户端运行目录、不合并覆盖对话侧栏，并隔离本地凭据。新设备优先运行独立安全暂存模式的离线演示，再按所需功能部署。
+> Local-first AI memory and capability sync across devices, clients, and agents, powered by EverOS, MCP, SQLite snapshots, NAS and Git.
+
+让 Codex、Antigravity、Claude Code、Cursor 等支持 MCP 的 AI 客户端，不再各自维护一套孤立的记忆。不同电脑上的 AI 可以通过统一的记忆接口，读取用户已授权同步的长期偏好、项目背景、工作方式和相关历史资料；换设备或换 Agent 时减少重复解释、手动整理和重新配置。
+
+**这不是简单的聊天记录备份，也不是把 AI 客户端安装目录放进网盘。** 项目把 AI 记忆、对话历史、Skills/MCP 配置、项目产出分层管理，让 AI 自己调用工具完成检索、复用与同步，并保留每台设备独立的运行环境。
+
+## 技术架构
+
+| 技术 / 组件 | 在跨端同步中的作用 |
+| --- | --- |
+| [EverOS](https://github.com/EverMind-AI/EverOS) + Markdown | 长期记忆引擎。将已授权的偏好、项目知识与工作流存成可读、可版本管理的 Markdown；每机独立运行服务和索引。 |
+| MCP（Model Context Protocol） + `everos-mcp` | 为不同 AI 客户端提供共同的记忆读写接口；Agent 可调用 `add_memory`、`search_memory`、`list_memories`，而不是各端手动复制记忆。 |
+| Python 标准库 + SQLite Online Backup / WAL | 在获授权后导出按主机隔离的只读对话快照，支持跨机查询。既有 Windows 原生快照适配针对 Antigravity；其他客户端需要各自适配或提供标准化导出。 |
+| NAS / 私有同步目录 + Git / 私有 GitHub 仓库 | NAS 承载受控的跨设备文件同步；Git 提供获准文本与脚本的版本回溯、冲突审查。真实数据不上传本公开源码仓库。 |
+| PowerShell + Robocopy + JSON/TOML 配置 + Windows Task Scheduler | 组成既有 Windows 配置同步、调度与启动脚本；文件按规则增量交换、配置按键处理，路径和密钥需本机隔离。 |
+| Python HTTP Server + HTML / 本地 Web 控制台 | 统一展示服务、快照和同步状态；安全暂存模式仅提供只读元数据，既有 Windows 模式提供额外操作入口。 |
+| 可选 Embedding / Reranker | EverOS 可配置语义检索与重排（例如 Qwen3-Embedding、Qwen3-Reranker）；使用远程模型前需确认数据处理与费用，不是离线演示必需项。 |
+
+```mermaid
+flowchart TB
+    subgraph A["设备 A · 独立运行环境"]
+        A1["Codex / Antigravity / Claude Code / Cursor"] <-->|MCP| EA["本地 EverOS"]
+        EA <--> MA["Markdown 长期记忆"]
+        A1 --> SA["授权对话导出 / 配置暂存"]
+    end
+    subgraph B["设备 B · 独立运行环境"]
+        B1["Codex / Antigravity / Claude Code / Cursor"] <-->|MCP| EB["本地 EverOS"]
+        EB <--> MB["Markdown 长期记忆"]
+        B1 --> SB["授权对话导出 / 配置暂存"]
+    end
+    MA <-->|审核后增量同步| HUB["私有数据仓：NAS / Git"]
+    MB <-->|审核后增量同步| HUB
+    SA --> HUB
+    SB --> HUB
+    HUB --> Q["按主机查询快照 / 配置与冲突审查"]
+    HUB --> WEB["本地状态控制台"]
+```
+
+### AI 如何更方便地同步与接力？
+
+1. **跨设备**：在电脑 A 保存已授权的项目决策或长期偏好；受控同步完成后，电脑 B 的 AI 可通过本地 EverOS 检索同一份知识。
+2. **跨客户端、跨 Agent**：Codex、Antigravity、Claude Code、Cursor 通过统一 MCP 记忆接口共享背景；不要求这些客户端使用相同的模型、对话数据库或侧栏格式。
+3. **跨会话与能力复用**：需要追溯历史时，查询指定主机的只读快照；需要迁移 Skills/MCP 配置时，按授权规则生成或审查增量变更，而非覆盖原配置。
+4. **AI 自助部署**：把本仓库作为 Skill 交给支持 Skills 的 AI，它可以根据 `SKILL.md` 执行环境检查、离线演示、受控部署和验收，不必让用户手工拼接每一项工具。
+
+以上是架构与使用目标：安全暂存模式已通过合成测试；真实设备之间的自动同步、EverOS 服务及各客户端原生历史适配应按所选功能实机复测。同步不是实时强一致，不等于把所有聊天、凭据或 Agent 内部状态合并成同一份数据库。
 
 ## 安全暂存模式（推荐先体验）
 

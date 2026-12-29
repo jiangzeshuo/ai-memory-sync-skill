@@ -1,12 +1,13 @@
 ---
 name: ai-memory-sync
 description: >-
-  Windows 10/11 多设备、多 AI Agent（Antigravity / Codex / Claude Code / Cursor 等）的本地优先无损同步套件与自动部署 Skill。
-  自带全套参数化脚本（EverOS 启动、按主机名独立只读热快照、Config 双向只增不删合并、GitHub 防冲突同步、开机自启与本地 Web 控制台）。
-  当新用户或新电脑要求“搭建 AI 记忆/Skills/MCP/对话跨机同步”“接管已有 ai_memory 仓库”“升级 EverOS 向量检索”或“查阅另一台电脑历史快照”时触发。
+  基于 EverOS、MCP（everos-mcp）、Markdown、SQLite 只读快照、NAS、Git/GitHub 私有仓库、Python 与 PowerShell 的本地优先 AI 记忆与能力同步 Skill。
+  Use when users need to share AI long-term memory, project context, approved Skills/MCP config, and host-specific conversation snapshots across devices, clients, or agents (Codex, Antigravity, Claude Code, Cursor), or want AI-assisted deployment and sync conflict review.
 ---
 
-# AI Memory Sync（多机同步架构）
+# AI Memory Sync（跨设备、跨客户端、跨 Agent）
+
+核心技术组合：EverOS / Markdown 负责长期记忆，MCP 负责统一 Agent 调用，SQLite Online Backup 负责独立历史快照，NAS / Git 负责获准数据跨设备传输与版本管理，Python / PowerShell 负责自动化执行与本地控制台。详见 [技术架构与应用场景](README.md#技术架构)。
 
 > **适用平台**：Windows 10 / 11（PowerShell 5.1+、Python 3.12+、Git、`uv` / `uvx`）。macOS/Linux 仅可参考分层思想与 `query_snapshots.py`，不可直接执行 `.ps1` / `robocopy` 脚本。
 
