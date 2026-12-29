@@ -1,0 +1,37 @@
+# EverOS 向量语义检索与重排配置模板（替换 everos.toml 中的对应段）
+# 默认 vector_column 宽度 dim = 1024，支持 Matryoshka 无损截断
+
+# 方案 A：硅基流动 SiliconFlow（国内直连，推荐 Qwen3-Embedding-4B 或 0.6B）
+[embedding]
+model     = "Qwen/Qwen3-Embedding-4B"
+api_key   = "<YOUR_SILICONFLOW_API_KEY>"
+base_url  = "https://api.siliconflow.com/v1"
+dim       = 1024
+
+[rerank]
+# 重要：SiliconFlow 使用 OpenAI/vLLM 兼容重排接口，provider 必须设为 "vllm"
+provider  = "vllm"
+model     = "Qwen/Qwen3-Reranker-4B"
+api_key   = "<YOUR_SILICONFLOW_API_KEY>"
+base_url  = "https://api.siliconflow.com/v1"
+
+# ---
+# 方案 B：阿里云百炼 DashScope（如选用本方案请注释掉上方方案 A）
+# [embedding]
+# model     = "text-embedding-v4"
+# api_key   = "<YOUR_DASHSCOPE_API_KEY>"
+# base_url  = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+# dim       = 1024
+#
+# [rerank]
+# provider  = "dashscope"
+# model     = "gte-rerank-v2"
+# api_key   = "<YOUR_DASHSCOPE_API_KEY>"
+# base_url  = "https://dashscope.aliyuncs.com"
+
+# ---
+# 填完后：
+# 1. 停止正在运行的 EverOS 服务；
+# 2. 运行历史向量补算：
+#    everos cascade backfill --root "<HUB_DIR>\everos_data" --phase all --yes
+# 3. 重新启动 EverOS，确认 http://127.0.0.1:8000/health 中 embed=true。

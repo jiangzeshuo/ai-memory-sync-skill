@@ -1,90 +1,95 @@
 ---
 name: ai-memory-sync
-description: 多设备、多 AI Agent（Antigravity / Codex / Claude Code / Cursor 等）的本地优先同步架构指南与落地流程。涵盖 EverOS Markdown 长期记忆、按主机名独立只读热快照（不合并覆盖侧栏）、Config 双向只增不删合并、NAS 与 GitHub 私有库分层同步、本地 Web 控制台及脱敏防泄露规范。当用户要求搭建多电脑同步、同步 AI 记忆/Skills/MCP、查阅另一台主机快照或排查同步冲突时触发。
+description: >-
+  Windows 10/11 多设备、多 AI Agent（Antigravity / Codex / Claude Code / Cursor 等）的本地优先无损同步套件与自动部署 Skill。
+  自带全套参数化脚本（EverOS 启动、按主机名独立只读热快照、Config 双向只增不删合并、GitHub 防冲突同步、开机自启与本地 Web 控制台）。
+  当新用户或新电脑要求“搭建 AI 记忆/Skills/MCP/对话跨机同步”“接管已有 ai_memory 仓库”“升级 EverOS 向量检索”或“查阅另一台电脑历史快照”时触发。
 ---
 
-# AI Memory Sync（多机多 Agent 无损同步指南）
+# AI Memory Sync v2.0（可开箱复现的多机同步架构）
 
-本 Skill 沉淀了一套经过实测的**零侵入、零冲突、密钥完全本地隔离**的多电脑 / 多 Agent 同步架构。
+> **适用平台**：Windows 10 / 11（PowerShell 5.1+、Python 3.12+、Git、`uv` / `uvx`）。macOS/Linux 仅可参考分层思想与 `query_snapshots.py`，不可直接执行 `.ps1` / `robocopy` 脚本。
 
-## 一、核心原则（绝不踩坑）
+本 Skill 内置完整脚本（`scripts/`）与配置模板（`templates/`），Agent 接到任务后**按 Phase 0 -> Phase 5 顺序自动执行落地与验收**，禁止停留在口头概述。
 
-1. **绝不直接同步客户端安装目录或底层运行库**：
-   - 严禁把 `~/.gemini/`、`~/.codex/`、软件安装目录或底层数据库直接放进 NAS/网盘同步，否则跨机绝对路径、文件锁与缓存冲突会损坏客户端。
-   - 所有同步围绕一个**独立中立的数据仓**（例如 `<HUB_DIR>`，如 `D:\ai_memory`）展开。
-2. **数据分层解耦，各走各的通道**：
+---
 
-| 数据层级 | 存放位置 | 同步通道 | 同步策略 |
+## 一、四层解耦架构（核心约束）
+
+1. **绝不直接同步客户端目录或运行锁文件**：严禁把 `~/.gemini/`、`~/.codex/`、软件安装目录或底层数据库直接放进 NAS/网盘同步；所有跨机数据统一收口到中立数据仓 `<HUB_DIR>`（如 `D:\ai_memory`）。
+2. **数据分层**：
+
+| 层级 | 位置 | 同步通道 | 策略 |
 | --- | --- | --- | --- |
-| **长期记忆（EverOS）** | `<HUB_DIR>/everos_data/` | NAS 同步 + GitHub 私有库 | 纯 Markdown 落盘，各机通过 `EVEROS_ROOT` 直读；`.index/` 本地重建，绝不同步 |
-| **配置与能力（Config）** | `<HUB_DIR>/gemini_sync/config/` | NAS 同步（脚本中转） | Skills / Plugins / 规则双向 `robocopy /E /XO` 只增不删；`mcp_config.json` 键级合并，自动跳过含盘符硬编码的条目 |
-| **对话历史（History）** | `<HUB_DIR>/gemini_sync/snapshots/<HOSTNAME>/` | NAS 同步（脚本中转） | **按主机名独立导出 SQLite 热快照，只读不合并本机侧栏**，跨机通过只读脚本检索 |
-| **产出文本与脚本** | `<HUB_DIR>/outputs/`、`<HUB_DIR>/scripts/` | GitHub 私有库 + NAS | Git 版本回溯 + 冲突自动切 `conflict-<HOST>-<TS>` 分支保底 |
+| **长期记忆（EverOS）** | `<HUB_DIR>/everos_data/` | NAS 同步 + GitHub 私有库 | 纯 Markdown 落盘，`EVEROS_ROOT` 直读；`.index/` 绝不同步，各机自动重建 |
+| **配置与能力（Config）** | `<HUB_DIR>/gemini_sync/config/` | NAS 同步（脚本中转） | Skills / Plugins / 规则双向 `robocopy /E /XO` 只增不删；`mcp_config.json` 按键合并，跳过含盘符硬编码项 |
+| **对话历史（History）** | `<HUB_DIR>/gemini_sync/snapshots/<HOSTNAME>/` | NAS 同步（脚本中转） | **按主机名独立导出 SQLite 在线热快照，只读不合并本机侧栏** |
+| **文本产出与脚本** | `<HUB_DIR>/outputs/`、`<HUB_DIR>/scripts/` | GitHub 私有库 + NAS | Git 版本回溯，冲突自动切 `conflict-<HOST>-<TS>` 分支保底 |
 | **大体积产物** | `<HUB_DIR>/large_files/` | 仅 NAS 同步 | `.gitignore` 屏蔽，不占 GitHub 空间 |
 
 ---
 
-## 二、安全与防泄露基线（发布/同步前必检）
+## 二、AI 自动落地执行流水线（Phase 0 -> Phase 5）
 
-1. **必须排除出 Git 的路径**（见 `templates/.gitignore.template`）：
-   - `everos_data/everos.toml`（含 LLM / Embedding API Key）
-   - `everos_data/.index/`、`everos_data/.tmp/`、`everos_data/*.lock`、`*.db*`
-   - `gemini_sync/`（含个人历史对话快照、本地插件与第三方 MCP 凭据）
-   - `large_files/*`、`__pycache__/`、`*.pyc`
-2. **NAS 同步客户端排除规则**：
-   - 绑定 `<HUB_DIR>` 时务必排除：`.git`、`.index`、`.tmp`、`*.lock`、`*.db`、`*.db-wal`、`*.db-shm`、`everos.toml`。
-3. **发布到 GitHub 前执行密钥与隐私扫描**：
-   - 检查所有待提交文件，严禁出现 OpenAI/DeepSeek API 密钥前缀、GitHub PAT 前缀、SSH 私钥文件头、真实用户名、内网 IP 或明文 `api_key` / `token`。
+### Phase 0：只读环境探测与收集变量
+执行前先只读检查：`git --version`、`python --version`、`uvx --version`、`ssh -T -o BatchMode=yes git@github.com`、`~/.gemini`、`$env:USERPROFILE\.codex`。然后一次性向用户确认 4 项（缺省按推荐值）：
+1. **接入类型**：`Day-0 首机初始化` 还是 `新电脑接入已有仓库`？
+2. **本地数据仓路径 `<HUB_DIR>`**：推荐 `D:\ai_memory`（或用户工作区目录）。
+3. **是否启用 NAS 同步（如飞牛/Syncthing）与 GitHub 私有库**：私有库 SSH 地址（如有）。
+4. **是否开启向量语义检索与本地 Web 控制台**：需用户自备 LLM Key（及可选 SiliconFlow / 百炼 Embedding Key）。
 
----
+### Phase 1：初始化 `<HUB_DIR>` 并部署内置脚本
+1. **新电脑接入已有仓库**：`git clone <PRIVATE_REPO_URL> "<HUB_DIR>"`（若尚未有脚本，从本 Skill 的 `scripts/` 复制全套文件到 `<HUB_DIR>\scripts\`）。
+2. **Day-0 首机初始化**：
+   - 创建 `<HUB_DIR>\` 及其子目录 `everos_data`、`outputs`、`large_files`、`scripts`。
+   - 将本 Skill 的 `templates/.gitignore.template` 复制为 `<HUB_DIR>\.gitignore`。
+   - 将本 Skill 的 `scripts\*` 全部复制到 `<HUB_DIR>\scripts\`。
+   - 初始化 Git（`git init -b main`）并关联私有远端（注意：若修复本机 `.ssh\id_rsa` ACL，需在管理员 PowerShell 单条原子执行 `takeown` + `icacls /inheritance:r /grant:r "${env:USERNAME}:F" "SYSTEM:F"`，禁止单独跑 `/inheritance:r`）。
+3. **NAS 同步排除规则（绑定 `<HUB_DIR>` 时必加）**：
+   `.git`、`.index`、`.tmp`、`*.lock`、`*.db`、`*.db-wal`、`*.db-shm`、`everos.toml`。
 
-## 三、Windows 高频踩坑与标准解法
-
-1. **SSH 私钥权限被沙箱规则继承导致 `Permission denied`**：
-   - Windows 上若沙箱给用户目录追加了继承权限，OpenSSH 会报 `UNPROTECTED PRIVATE KEY FILE`。
-   - **正确修法**（在管理员 PowerShell 单条原子执行，切勿先单独 `/inheritance:r` 导致自锁）：
-     ```powershell
-     takeown /f "$env:USERPROFILE\.ssh\id_rsa"
-     icacls "$env:USERPROFILE\.ssh\id_rsa" /inheritance:r /grant:r "${env:USERNAME}:F" "SYSTEM:F"
-     ssh -T git@github.com
-     ```
-2. **`NO_PROXY` 含 `[::1]` 导致 `httpx.InvalidURL: Invalid port: ':1]'`**：
-   - Windows 系统代理常把 `[::1]` 写入 `NO_PROXY`，导致 EverOS 启动崩溃。
-   - 启动服务前和 MCP 环境变量中必须显式覆盖清洗：
-     ```powershell
-     $env:NO_PROXY = "localhost,127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
-     $env:no_proxy = $env:NO_PROXY
-     ```
-3. **`everos-mcp` 本地端点环境变量名**：
-   - 必须使用 `EVEROS_BASE_URL=http://127.0.0.1:8000`（而非 `EVEROS_URL`），否则 `everos-mcp` 会回落请求云端并因无云端密钥退出。
-4. **防双开文件锁 `EngineLockHeldError`**：
-   - 同一个 `everos_data` 目录同一时间只允许一个 `everos` 进程持有 `.index\sqlite\ome.db.lock`；启动前先探测 `/health`，已运行则直接复用。
-5. **同机跨客户端共享 MCP（Antigravity + Codex）**：
-   - 两端分别使用 JSON（`mcp_config.json`）与 TOML（`config.toml`），不要手改互抄。使用 `CC Switch` 统一纳管或通过脚本按键合并，避免覆盖 Codex 运行时配置。
-
----
-
-## 四、新电脑接入 5 步标准流程
-
-1. **拉取仓库并绑定 NAS 同步**：
-   - 配置新电脑 SSH Key 至 GitHub，执行 `git clone git@github.com:<GITHUB_USER>/<REPO>.git <HUB_DIR>`；
-   - 如使用 NAS 同步，将远端同一目录绑定到 `<HUB_DIR>` 并加上第二章的排除规则。
-2. **安装并初始化 EverOS**：
+### Phase 2：安装、配置与启动 EverOS（含向量检索升级）
+1. 安装并设置持久化环境变量：
    ```powershell
    pip install -U everos
    [Environment]::SetEnvironmentVariable("EVEROS_ROOT", "<HUB_DIR>\everos_data", "User")
+   $env:EVEROS_ROOT = "<HUB_DIR>\everos_data"
+   ```
+2. 初始化配置（仅 Day-0；新机直接复制 `everos.toml.example`）：
+   ```powershell
+   everos init --root "<HUB_DIR>\everos_data"
    Copy-Item "<HUB_DIR>\everos_data\everos.toml.example" "<HUB_DIR>\everos_data\everos.toml"
    ```
-   编辑本地 `<HUB_DIR>\everos_data\everos.toml` 填入你自己的 `[llm]` API Key（该文件永不上传）。
-3. **启动 EverOS 与本地 Web 控制台**：
-   - 运行 `scripts/start_everos.ps1`（验证 `http://127.0.0.1:8000/health` 返回 `status: ok`）。
-   - 如需网页端一键操作，运行 `scripts/control_panel_server.py`（访问 `http://127.0.0.1:8765/`），并在 Chrome 书签栏收藏该地址。
-4. **接入本地 Agent**：
-   - 按 `templates/mcp_snippets.md` 将 `everos` 写入 Antigravity / Codex / Claude Code 配置；
-   - 在全局 `AGENTS.md` 中约定“偏好与决策主动调用 `everos.add_memory`，跨机回忆先调用 `everos.search_memory` / `list_memories`”。
-5. **开启定时只读快照与配置同步**：
-   - 管理员 PowerShell 运行一次 `scripts/install_sync_task.ps1` 注册每小时任务（双向同步 config + 热备份本机快照至 `snapshots/<HOSTNAME>/`）。
-   - 需在其他电脑查询某主机近期对话时，运行：
-     ```powershell
-     python "<HUB_DIR>\scripts\query_snapshots.py" --host <TARGET_HOST> --days 3
-     ```
+3. 提示用户自行打开 `<HUB_DIR>\everos_data\everos.toml` 填入 `[llm]` API Key（**严禁在聊天中回显或收集用户明文 Key，严禁让 `everos.toml` 进 Git**）。
+4. **若需开启向量检索与重排**：引导用户参考本 Skill `templates/everos_vector_snippet.toml` 填写 `[embedding]` 与 `[rerank]`（注意 SiliconFlow 重排必须设 `provider = "vllm"`，维度 `dim = 1024`），在停服状态下运行补算：
+   ```powershell
+   everos cascade backfill --root "<HUB_DIR>\everos_data" --phase all --yes
+   ```
+5. 启动服务：运行 `scripts\start_everos.ps1`（内部会自动清洗 `NO_PROXY` 中会导致 `httpx.InvalidURL` 的 `[::1]`，并检查 `/health` 防双开 `EngineLockHeldError`）。
+
+### Phase 3：接入本地客户端 MCP 与自动记忆规则
+1. 按本 Skill `templates/mcp_snippets.md` 将 `everos` 写入 `~/.gemini/config/mcp_config.json`（JSON）与 `~/.codex/config.toml`（TOML）：
+   - **关键字段**：必须设置 `EVEROS_BASE_URL = "http://127.0.0.1:8000"`（不是 `EVEROS_URL`），并附带 `NO_PROXY = "localhost,127.0.0.1"`。
+2. 将本 Skill `templates/AGENTS_memory_snippet.md` 的规则分别追加到 Antigravity 与 Codex 的全局 `AGENTS.md`。
+3. **可选增强**：
+   - 本机同端管理多个客户端 MCP/Skills 推荐配合开源工具 `farion1231/cc-switch`；
+   - Codex 底层自动钩子可通过 `codex plugin marketplace add EverMind-AI/EverOS` + `codex plugin add everos@everos` 安装后在会话内 `/hooks` 授权启用。
+
+### Phase 4：启用 Web 控制台、开机自启与每小时快照同步
+1. 在 `<HUB_DIR>\scripts\` 执行开机自启配置（通过 `pythonw.exe` 无黑框运行控制台，默认监听 `http://127.0.0.1:8765/`）：
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File "<HUB_DIR>\scripts\setup_autostart.ps1"
+   ```
+   - 如需在控制台展示自定义本地 Web 服务，复制 `templates/custom_apps.example.json` 为 `<HUB_DIR>\scripts\custom_apps.json` 按需填写即可。
+   - 引导用户将 `http://127.0.0.1:8765/` 收藏到 Chrome 书签栏。
+2. 管理员 PowerShell 运行一次注册每小时自动同步任务（双向 config + 本机只读热快照）：
+   ```powershell
+   & "<HUB_DIR>\scripts\install_sync_task.ps1"
+   ```
+
+### Phase 5：端到端验收门禁（全部实测通过才可宣称完成）
+1. **EverOS 健康检查**：`Invoke-RestMethod http://127.0.0.1:8000/health` 返回 `status = ok`（开启向量时核对 `capabilities.embed = true`）。
+2. **MCP 链路实测**：通过 `uvx everos-mcp` 验证 `add_memory` / `list_memories` / `search_memory` 返回正常。
+3. **同步与快照验证**：运行 `scripts\sync_antigravity.ps1 -Mode sync -Scope all` 正常退出；运行 `python scripts\query_snapshots.py --days 3` 可只读列出主机快照。
+4. **Web 控制台验证**：`Invoke-RestMethod http://127.0.0.1:8765/api/status` 返回 HTTP 200 JSON。
+5. **防泄露门禁**：执行 `git -C "<HUB_DIR>" status`，断言 `everos.toml`、`gemini_sync/`、`large_files/`、`.index/` 均未进入追踪列表。

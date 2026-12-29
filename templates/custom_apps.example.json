@@ -1,0 +1,10 @@
+[
+  {
+    "id": "demo_web_app",
+    "name": "示例本地 Web 服务",
+    "port": 8766,
+    "cwd": "D:\\my_project",
+    "command": ["{python}", "server.py"],
+    "env": {}
+  }
+]

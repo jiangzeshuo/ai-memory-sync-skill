@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 同步控制台</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --btn-bg: #334155;
+      --btn-hover: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    h1 { margin: 0; font-size: 22px; font-weight: 600; }
+    .sub { font-size: 13px; color: var(--muted); }
+    .banner-warn {
+      display: none;
+      background: #451a03;
+      border: 1px solid #d97706;
+      color: #fde68a;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      font-size: 14px;
+    }
+    .banner-warn a { color: #38bdf8; font-weight: 600; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .card-title { font-size: 16px; font-weight: 600; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+    .badge.warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge.off { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .badge.warn .dot { animation: pulse 1s infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    .kv { font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
+    .kv b { color: var(--text); font-weight: 500; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .btn-link {
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: var(--btn-bg);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover:not(:disabled), .btn-link:hover { background: var(--btn-hover); border-color: #64748b; }
+    button.primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+    button.primary:hover:not(:disabled) { background: #0369a1; }
+    button.danger { background: rgba(239, 68, 68, 0.18); border-color: #ef4444; color: #fca5a5; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .task-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #0b1220;
+      border: 1px solid var(--card-border);
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .search-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    select, input {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    input[type="text"] { flex: 1; min-width: 180px; }
+    .results { max-height: 260px; overflow-y: auto; display: grid; gap: 8px; }
+    .result-item {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .result-meta { color: var(--accent); font-size: 12px; margin-bottom: 2px; }
+    .result-preview { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    pre.logs {
+      margin: 10px 0 0;
+      padding: 12px;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      max-height: 240px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="fileBanner" class="banner-warn">
+      当前是通过本地文件协议打开，无法直接调用后台执行按钮。请访问服务地址：
+      <a href="http://127.0.0.1:8765/">http://127.0.0.1:8765/</a>
+    </div>
+
+    <header>
+      <div>
+        <h1>AI 同步控制台</h1>
+        <div class="sub">主机：<span id="hostname">-</span> | 刷新时间：<span id="serverTime">-</span>（每 2.5 秒自动刷新）</div>
+      </div>
+      <div class="actions">
+        <button onclick="refreshStatus()">立即刷新状态</button>
+      </div>
+    </header>
+
+    <div class="task-bar">
+      <div>当前任务状态：<span id="taskBadge" class="badge off"><span class="dot"></span>空闲</span> <span id="taskName" class="sub"></span></div>
+      <div class="sub" id="connState">正在连接后台服务...</div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div>
+          <div class="card-head">
+            <div class="card-title">EverOS 本地记忆服务</div>
+            <span id="everosBadge" class="badge off"><span class="dot"></span>检测中</span>
+          </div>
+          <div class="kv" style="margin-top:12px;">
+            <div>PID：<b id="everosPid">-</b> | 版本：<b id="everosVer">-</b></div>
+            <div>向量检索：<b id="everosVec">-</b> | Markdown 数：<b id="everosMd">-</b></div>
+            <div>地址：<b id="everosUrl">http://127.0.0.1:8000</b></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" onclick="triggerAction({action:'everos_start'})">启动 EverOS</button>
+          <button onclick="triggerAction({action:'everos_restart'})">重启</button>
+          <button class="danger" onclick="triggerAction({action:'everos_stop'})">停止</button>
+          <a class="btn-link" href="http://127.0.0.1:8000/docs" target="_blank">API 文档</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-head">
+            <div class="card-title">Antigravity 跨机同步</div>
+            <span class="badge ok"><span class="dot"></span>只读快照模式</span>
+          </div>
+          <div class="kv" id="snapSummary" style="margin-top:12px;">
+            <div>加载快照信息中...</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" onclick="triggerAction({action:'sync_all'})">一键同步全部（配置+快照）</button>
+          <button onclick="triggerAction({action:'sync_config'})">仅同步 Config</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="card-head">
+            <div class="card-title">GitHub 仓库同步</div>
+            <span id="gitBadge" class="badge ok"><span class="dot"></span>已就绪</span>
+          </div>
+          <div class="kv" style="margin-top:12px;">
+            <div>分支：<b id="gitBranch">-</b> | 待提交变更：<b id="gitDirty">-</b></div>
+            <div>最新提交：<b id="gitCommit">-</b></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" onclick="triggerAction({action:'git_sync'})">一键同步 GitHub</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="customAppsGrid" class="grid" style="display:none;"></div>
+
+    <div class="section">
+      <div class="card-head">
+        <div class="card-title">跨电脑只读记忆速查（Snapshots）</div>
+      </div>
+      <div class="search-row">
+        <select id="qHost"><option value="">全部主机</option></select>
+        <select id="qDays">
+          <option value="1">最近 1 天</option>
+          <option value="3" selected>最近 3 天</option>
+          <option value="7">最近 7 天</option>
+          <option value="30">最近 30 天</option>
+        </select>
+        <input id="qKeyword" type="text" placeholder="关键词（可选）" onkeydown="if(event.key==='Enter') searchSnapshots()" />
+        <button class="primary" onclick="searchSnapshots()">查询快照</button>
+      </div>
+      <div id="snapResults" class="results">
+        <div class="sub">点击“查询快照”查看各台主机最近的对话记录。</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="card-head">
+        <div class="card-title">实时运行日志</div>
+        <button onclick="clearLogs()">清空日志</button>
+      </div>
+      <pre id="logsBox" class="logs">等待加载...</pre>
+    </div>
+  </div>
+
+  <script>
+    if (location.protocol === "file:") {
+      document.getElementById("fileBanner").style.display = "block";
+    }
+    let knownHosts = [];
+
+    function escapeHtml(s) {
+      return (s || "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+    function badgeHtml(cls, text) {
+      return `<span class="badge ${cls}"><span class="dot"></span>${escapeHtml(text)}</span>`;
+    }
+    function setBadge(el, cls, text) {
+      el.className = "badge " + cls;
+      el.innerHTML = '<span class="dot"></span>' + escapeHtml(text);
+    }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch("/api/status", { cache: "no-store" });
+        const d = await res.json();
+        document.getElementById("connState").textContent = `后台服务在线 (${location.host})`;
+        document.getElementById("hostname").textContent = d.hostname || "-";
+        document.getElementById("serverTime").textContent = d.server_time || "-";
+
+        const ev = d.everos || {};
+        const evBadge = document.getElementById("everosBadge");
+        setBadge(evBadge, ev.state === "running" ? "ok" : (ev.state === "starting" ? "warn" : "off"),
+          ev.state === "running" ? "运行中" : (ev.state === "starting" ? "启动中..." : "未启动"));
+        document.getElementById("everosPid").textContent = ev.pid ?? "-";
+        document.getElementById("everosVer").textContent = ev.version ?? "-";
+        document.getElementById("everosMd").textContent = ev.md_files ?? 0;
+        document.getElementById("everosVec").textContent = ev.embed ? (ev.rerank ? "向量+重排已开启" : "向量已开启") : "仅关键词";
+        if (ev.url) document.getElementById("everosUrl").textContent = ev.url;
+
+        const snaps = d.snapshots || [];
+        const snapEl = document.getElementById("snapSummary");
+        if (snaps.length === 0) {
+          snapEl.innerHTML = "<div>暂无快照目录</div>";
+        } else {
+          snapEl.innerHTML = snaps.map(s => {
+            const cnt = s.conversation_count !== null ? s.conversation_count + " 条" : "-";
+            const tm = (s.synced_at || "").slice(0, 19).replace("T", " ") || "-";
+            return `<div>主机 <b>${escapeHtml(s.host)}</b>：<b>${cnt}</b>（更新于 ${tm}）</div>`;
+          }).join("");
+          const hostNames = snaps.map(s => s.host);
+          if (JSON.stringify(hostNames) !== JSON.stringify(knownHosts)) {
+            knownHosts = hostNames;
+            const sel = document.getElementById("qHost");
+            const prev = sel.value;
+            sel.innerHTML = '<option value="">全部主机</option>' + hostNames.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join("");
+            sel.value = prev;
+          }
+        }
+
+        const g = d.git || {};
+        document.getElementById("gitBranch").textContent = g.branch || "-";
+        document.getElementById("gitDirty").textContent = g.dirty_count ?? 0;
+        document.getElementById("gitCommit").textContent = g.last_commit || "-";
+        setBadge(document.getElementById("gitBadge"), (g.dirty_count || 0) > 0 ? "warn" : "ok", (g.dirty_count || 0) > 0 ? "有待同步变更" : "已同步");
+
+        const apps = d.custom_apps || [];
+        const appsGrid = document.getElementById("customAppsGrid");
+        if (apps.length === 0) {
+          appsGrid.style.display = "none";
+        } else {
+          appsGrid.style.display = "grid";
+          appsGrid.innerHTML = apps.map(a => {
+            const b = a.state === "running" ? badgeHtml("ok", "运行中") : (a.state === "starting" ? badgeHtml("warn", "启动中...") : badgeHtml("off", "未启动"));
+            return `
+              <div class="card">
+                <div>
+                  <div class="card-head">
+                    <div class="card-title">${escapeHtml(a.name)}</div>
+                    ${b}
+                  </div>
+                  <div class="kv" style="margin-top:12px;">
+                    <div>PID：<b>${a.pid ?? "-"}</b> | 端口：<b>${a.port}</b></div>
+                    <div>目录：<b>${escapeHtml(a.cwd || "-")}</b></div>
+                  </div>
+                </div>
+                <div class="actions">
+                  <button class="primary" data-act="1" onclick="triggerAction({action:'app_op',app_id:'${escapeHtml(a.id)}',op:'start'})">启动</button>
+                  <button data-act="1" onclick="triggerAction({action:'app_op',app_id:'${escapeHtml(a.id)}',op:'restart'})">重启</button>
+                  <button class="danger" data-act="1" onclick="triggerAction({action:'app_op',app_id:'${escapeHtml(a.id)}',op:'stop'})">停止</button>
+                  <a class="btn-link" href="${escapeHtml(a.url)}/" target="_blank">打开页面</a>
+                </div>
+              </div>`;
+          }).join("");
+        }
+
+        const t = d.task || {};
+        const tBadge = document.getElementById("taskBadge");
+        const tName = document.getElementById("taskName");
+        if (t.running) {
+          setBadge(tBadge, "warn", "执行中");
+          tName.textContent = t.name || "";
+        } else if (t.last_status === "error") {
+          setBadge(tBadge, "off", "上次异常");
+          tName.textContent = "";
+        } else {
+          setBadge(tBadge, "ok", "空闲");
+          tName.textContent = "";
+        }
+        document.querySelectorAll("button[onclick^='triggerAction']").forEach(b => { b.disabled = !!t.running; });
+
+        const logsBox = document.getElementById("logsBox");
+        const newText = (t.logs && t.logs.length) ? t.logs.join("\n") : "暂无日志";
+        const atBottom = logsBox.scrollTop + logsBox.clientHeight >= logsBox.scrollHeight - 20;
+        logsBox.textContent = newText;
+        if (atBottom) logsBox.scrollTop = logsBox.scrollHeight;
+      } catch (err) {
+        document.getElementById("connState").textContent = "无法连接后台服务";
+      }
+    }
+
+    async function triggerAction(payload) {
+      try {
+        const res = await fetch("/api/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json();
+        if (!res.ok) alert(d.error || "操作未能启动");
+        await refreshStatus();
+      } catch (e) {
+        alert("请求失败，请确认后台服务正在运行。");
+      }
+    }
+
+    async function searchSnapshots() {
+      const host = document.getElementById("qHost").value;
+      const days = document.getElementById("qDays").value;
+      const keyword = document.getElementById("qKeyword").value.trim();
+      const box = document.getElementById("snapResults");
+      box.innerHTML = '<div class="sub">查询中...</div>';
+      try {
+        const res = await fetch("/api/snapshots?" + new URLSearchParams({ host, days, keyword }).toString());
+        const d = await res.json();
+        const items = d.items || [];
+        if (items.length === 0) {
+          box.innerHTML = '<div class="sub">没有匹配的快照记录。</div>';
+          return;
+        }
+        box.innerHTML = items.map(it => `
+          <div class="result-item">
+            <div class="result-meta">[${escapeHtml(it.host)}] ${escapeHtml(it.time)} · ${escapeHtml(it.id)} (${it.steps} 步)</div>
+            <div><b>${escapeHtml(it.title)}</b></div>
+            <div class="result-preview">${escapeHtml(it.preview)}</div>
+          </div>
+        `).join("");
+      } catch (e) {
+        box.innerHTML = '<div class="sub">查询失败。</div>';
+      }
+    }
+
+    async function clearLogs() {
+      await fetch("/api/logs/clear", { method: "POST" });
+      await refreshStatus();
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 2500);
+  </script>
+</body>
+</html>
